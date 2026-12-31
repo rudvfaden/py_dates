@@ -7,39 +7,45 @@ MIN_YEAR = 1583
 
 
 @lru_cache(maxsize=128)
-def _calculate_holidays(year: int) -> dict[date, str]:
-    """Calculate holidays for a given year with caching."""
+def _calculate_holidays(year: int) -> tuple[dict[date, str], dict[str, date]]:
+    """Cache holidays by date and by name for a given year."""
     if not isinstance(year, int) or year < MIN_YEAR:
         raise ValueError(f"Year must be greater than or equal to {MIN_YEAR}")
 
     easter_sunday = easter(year)
-    holidays = {
-        easter_sunday: "Påskedag",
-        easter_sunday + timedelta(days=-3): "Skærtorsdag",
-        easter_sunday + timedelta(days=-2): "Langfredag",
-        easter_sunday + timedelta(days=1): "2. Påskedag",
-        easter_sunday + timedelta(days=39): "Kristi himmelfartsdag",
-        easter_sunday + timedelta(days=49): "Pinsedag",
-        easter_sunday + timedelta(days=50): "2. Pinsedag",
-        date(year, 12, 24): "Juleaftensdag",
-        date(year, 12, 25): "Juledag",
-        date(year, 12, 26): "2. Juledag",
-        date(year, 1, 1): "Nytårsdag",
-        date(year, 6, 5): "Grundlovsdag",
-    }
+    holidays = [
+        (easter_sunday, "Påskedag"),
+        (easter_sunday + timedelta(days=-3), "Skærtorsdag"),
+        (easter_sunday + timedelta(days=-2), "Langfredag"),
+        (easter_sunday + timedelta(days=1), "2. Påskedag"),
+        (easter_sunday + timedelta(days=39), "Kristi himmelfartsdag"),
+        (easter_sunday + timedelta(days=49), "Pinsedag"),
+        (easter_sunday + timedelta(days=50), "2. Pinsedag"),
+        (date(year, 12, 24), "Juleaftensdag"),
+        (date(year, 12, 25), "Juledag"),
+        (date(year, 12, 26), "2. Juledag"),
+        (date(year, 1, 1), "Nytårsdag"),
+        (date(year, 6, 5), "Grundlovsdag"),
+    ]
 
     if year > 2002:
-        holidays[date(year, 12, 31)] = "Nytårsaftensdag"
+        holidays.append((date(year, 12, 31), "Nytårsaftensdag"))
 
     if year < 2024:
         stor_bededag = easter_sunday + timedelta(days=26)
-        holidays[stor_bededag] = "Stor Bededag"
+        holidays.append((stor_bededag, "Stor Bededag"))
 
     if year > 2007:
         fredag_efter_kristi = easter_sunday + timedelta(days=40)
-        holidays[fredag_efter_kristi] = "Fredag efter Kristi himmelfartsdag"
+        holidays.append(
+            (fredag_efter_kristi, "Fredag efter Kristi himmelfartsdag")
+        )
 
-    return dict(sorted(holidays.items()))
+    # Keep the last label for a shared date, but allow lookup by either name.
+    by_date = dict(holidays)
+    by_name = {name.lower(): day for day, name in holidays}
+    by_name["påske"] = easter_sunday
+    return dict(sorted(by_date.items())), by_name
 
 
 class DanishBankingCalendar:
@@ -52,31 +58,28 @@ class DanishBankingCalendar:
 
     def get_holidays(self, year: int) -> dict[date, str]:
         """Get all holidays for a given year."""
-        return _calculate_holidays(year).copy()
+        by_date, _ = _calculate_holidays(year)
+        return by_date.copy()
 
     def get_holiday(self, year: int, holiday_name: str) -> date | None:
         """Get the date of a specific holiday by name for a given year."""
         name_lower = holiday_name.strip().lower()
-        for dt, name in _calculate_holidays(year).items():
-            if name.lower() == name_lower:
-                return dt
-            # Also support searching "påske" for "Påskedag"
-            if name_lower == "påske" and name == "Påskedag":
-                return dt
-        return None
+        _, by_name = _calculate_holidays(year)
+        return by_name.get(name_lower)
 
     def get_holiday_name(self, check_date: date) -> str | None:
         """Get the name of the holiday for a given date, if it is a holiday."""
-        return _calculate_holidays(check_date.year).get(check_date)
+        by_date, _ = _calculate_holidays(check_date.year)
+        return by_date.get(check_date)
 
     def is_holiday(self, check_date: date) -> bool:
         """Check if a given date is a holiday or weekend."""
-        holidays = _calculate_holidays(check_date.year)
+        holidays, _ = _calculate_holidays(check_date.year)
         return check_date in holidays or check_date.weekday() > 4
 
     def is_bank_holiday(self, check_date: date) -> bool:
         """Check if a given date is an official banking holiday (excluding regular weekends)."""
-        holidays = _calculate_holidays(check_date.year)
+        holidays, _ = _calculate_holidays(check_date.year)
         return check_date in holidays
 
     def is_weekend(self, check_date: date) -> bool:

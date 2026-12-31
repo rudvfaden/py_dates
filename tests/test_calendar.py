@@ -73,6 +73,17 @@ def test_calendar_get_specific_holiday(calendar):
     assert calendar.get_holiday(2023, "ikke en helligdag") is None
 
 
+@pytest.mark.parametrize(
+    "year, name", [(2017, "2. Pinsedag"), (2022, "Pinsedag")]
+)
+def test_calendar_holidays_on_same_date(calendar, year, name):
+    day = date(year, 6, 5)
+    assert calendar.get_holiday(year, name) == day
+    assert calendar.get_holiday(year, "Grundlovsdag") == day
+    assert calendar.get_holiday_name(day) == "Grundlovsdag"
+    assert calendar.get_holidays(year)[day] == "Grundlovsdag"
+
+
 def test_calendar_get_holiday_name(calendar):
     assert calendar.get_holiday_name(date(2023, 12, 25)) == "Juledag"
     assert calendar.get_holiday_name(date(2023, 12, 10)) is None
