@@ -75,3 +75,7 @@ except ValueError as exc:
 
 print(30 * "-")
 print(holidayCalendar.get_holidays(2025))
+
+print(30 * "-")
+print(holidayCalendar.get_holiday(2022, "Grundlovsdag"))
+print(holidayCalendar.get_holiday(2022, "Pinsedag"))
